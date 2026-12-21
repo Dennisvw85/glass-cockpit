@@ -73,7 +73,13 @@ async function doGetToken(): Promise<TokenResult> {
     return { state: 'refresh-failed', detail: 'Token expired and has no refresh token. Run `claude auth login`.' }
   }
 
-  return refresh(full, oauth.refreshToken)
+  const result = await refresh(full, oauth.refreshToken)
+  // Our own refresh can be refused (e.g. 403) while the current token is still
+  // valid. Keep using it; the CLI refreshes the shared Keychain entry itself.
+  if (result.state === 'refresh-failed' && expiresAt > Date.now()) {
+    return { state: 'ok', accessToken: oauth.accessToken, expiresAt }
+  }
+  return result
 }
 
 async function refresh(full: any, refreshToken: string): Promise<TokenResult> {
